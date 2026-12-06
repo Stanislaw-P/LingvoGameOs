@@ -1,9 +1,12 @@
-﻿using LingvoGameOs.Db;
+﻿using System.ComponentModel.DataAnnotations;
+using LingvoGameOs.Db;
 using LingvoGameOs.Db.Models;
+using LingvoGameOs.Shared.Services;
+using LingvoGameOsWebApi.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
-using Microsoft.EntityFrameworkCore;
+using Newtonsoft.Json;
 
 namespace LingvoGameOsWebApi.Controllers
 {
@@ -11,59 +14,50 @@ namespace LingvoGameOsWebApi.Controllers
     [Route("api/account")]
     public class AccountController : ControllerBase
     {
-        readonly UserManager<User> _userManager;
-        readonly SignInManager<User> _signInManager;
+        private readonly UserManager<User> _userManager;
+        private readonly SignInManager<User> _signInManager;
+        private readonly GameSessionService _sessions;
 
-        public AccountController(UserManager<User> userManager, SignInManager<User> signInManager)
+        public AccountController(UserManager<User> userManager, SignInManager<User> signInManager, GameSessionService sessions)
         {
             _userManager = userManager;
             _signInManager = signInManager;
+            _sessions = sessions;
         }
 
         [HttpPost("login")]
         [EnableRateLimiting("login")]
-        public async Task<ActionResult<AuthResponse>> LoginAsync([FromBody] LoginRequest request)
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<ActionResult<SessionLoginResponse>> LoginAsync([FromBody] SessionLoginRequest request)
         {
-            if (string.IsNullOrEmpty(request.Email) || string.IsNullOrEmpty(request.Password))
-                return BadRequest("Email and password are required");
-
-            try
+            var user = await _userManager.FindByEmailAsync(request.Login);
+            if (user is null)
             {
-                var user = await _userManager.FindByEmailAsync(request.Email);
-
-                // фиктивная проверка пароля для несуществующего email:
-                // время ответа одинаково, перечисление email-ов по timing невозможно
-                if (user == null)
-                {
-                    await _signInManager
-                        .CheckPasswordSignInAsync(DummyUser, request.Password, lockoutOnFailure: false)
-                        .ConfigureAwait(false);
-                    return Unauthorized("Invalid login or password");
-                }
-
-                var result = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: false);
-                if (result.Succeeded)
-                    return Ok(new AuthResponse(user.Id));
-
-                return Unauthorized("Invalid login or password");
+                _userManager.PasswordHasher.VerifyHashedPassword(DummyUser, DummyPasswordHash, request.Password);
+                return Unauthorized(new { });
             }
-            catch (Exception ex)
+
+            var signIn = await _signInManager.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: false);
+            if (!signIn.Succeeded)
+                return Unauthorized(new { });
+
+            var (status, sessionId) = await _sessions.LinkUserAsync(request.SessionId, user.Id);
+            return status switch
             {
-                return BadRequest(ex.Message);
-            }
+                SessionLinkStatus.Linked => Ok(new SessionLoginResponse(sessionId, user.Id, user.Name, user.TotalPoints)),
+                SessionLinkStatus.LinkedToAnotherUser => Conflict(),
+                _ => NotFound()
+            };
         }
 
-        // Фиктивный пользователь: password hasher всегда выполняет работу, но вход всегда неуспешен
-        static readonly User DummyUser = new()
-        {
-            Id = "dummy-user-id",
-            UserName = "dummy@localhost",
-            Email = "dummy@localhost",
-            SecurityStamp = "dummy-stamp",
-            PasswordHash = "AQAAAAIAAYagAAAAEJhF0Vf3I9tG1l1nJ1r7i0m1oR1eQ9O1tG1m1n1oR1eQ9O1tG1m1n1oR1eQ==", // хэш фиктивного пароля
-        };
+        // Do the password hashing work for unknown emails as well.
+        private static readonly User DummyUser = new();
+        private static readonly string DummyPasswordHash =
+            new PasswordHasher<User>().HashPassword(DummyUser, Guid.NewGuid().ToString());
     }
 
-    public record LoginRequest(string Email, string Password);
-    public record AuthResponse(string userId);
+    public record SessionLoginRequest(
+        [property: JsonRequired] Guid SessionId,
+        [RequiredAttribute] string Login,
+        [RequiredAttribute] string Password);
 }

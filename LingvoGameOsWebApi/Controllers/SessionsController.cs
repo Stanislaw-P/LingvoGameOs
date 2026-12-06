@@ -1,3 +1,4 @@
+using LingvoGameOs.Db;
 using LingvoGameOs.Shared.Services;
 using LingvoGameOsWebApi.Models;
 using Microsoft.AspNetCore.Mvc;
@@ -28,6 +29,18 @@ namespace LingvoGameOsWebApi.Controllers
                 return Ok(new { });
 
             return Ok(new GameSessionResponse(user.Id, user.Name, user.TotalPoints));
+        }
+
+        [HttpPost("{sessionId:guid}/points")]
+        public async Task<IActionResult> AddPointsAsync(Guid sessionId, [FromBody] MissionPointsRequest request)
+        {
+            var status = await _sessions.RecordPointsAsync(sessionId, request.MissionId, request.Points, request.DeltaTime);
+            return status switch
+            {
+                SessionPointsStatus.Recorded => Ok(new { }),
+                SessionPointsStatus.Guest => StatusCode(StatusCodes.Status403Forbidden),
+                _ => NotFound()
+            };
         }
     }
 }

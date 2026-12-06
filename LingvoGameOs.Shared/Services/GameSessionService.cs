@@ -32,6 +32,22 @@ namespace LingvoGameOs.Shared.Services
         public Task<GameSession?> TryGetActiveAsync(Guid id) =>
             _sessionRepository.TryGetActiveAsync(id, GetMoscowDate(_clock.GetUtcNow()));
 
+        public Task<(SessionLinkStatus Status, Guid SessionId)> LinkUserAsync(Guid sessionId, string userId) =>
+            _sessionRepository.LinkUserAsync(sessionId, GetMoscowDate(_clock.GetUtcNow()), userId);
+
+        public Task<SessionPointsStatus> RecordPointsAsync(Guid sessionId, int missionId, int points, long deltaTime)
+        {
+            var now = _clock.GetUtcNow();
+            return _sessionRepository.RecordPointsAsync(new SessionStat
+            {
+                SessionId = sessionId,
+                MissionId = missionId,
+                RecordedAt = now,
+                Points = points,
+                DeltaTime = deltaTime
+            }, GetMoscowDate(now));
+        }
+
         private static DateOnly GetMoscowDate(DateTimeOffset utcTime) =>
             DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcTime, MoscowTimeZone).DateTime);
     }

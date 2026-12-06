@@ -179,19 +179,16 @@ namespace LingvoGameOs.Db.Migrations
                     b.Property<DateOnly?>("SessionDate")
                         .HasColumnType("date");
 
-                    b.Property<bool>("Used")
-                        .HasColumnType("boolean");
-
                     b.Property<string>("UserId")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("UserId");
+
                     b.HasIndex("GuestId", "GameId", "SessionDate")
                         .IsUnique()
                         .HasFilter("\"UserId\" IS NULL AND \"GuestId\" IS NOT NULL AND \"SessionDate\" IS NOT NULL");
-
-                    b.HasIndex("UserId");
 
                     b.HasIndex("UserId", "GameId", "SessionDate")
                         .IsUnique()
@@ -374,6 +371,36 @@ namespace LingvoGameOs.Db.Migrations
                     b.HasIndex("GameId");
 
                     b.ToTable("Reviews");
+                });
+
+            modelBuilder.Entity("LingvoGameOs.Db.Models.SessionStat", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("DeltaTime")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("MissionId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTimeOffset>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("SessionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SessionId");
+
+                    b.ToTable("SessionStats");
                 });
 
             modelBuilder.Entity("LingvoGameOs.Db.Models.SkillLearning", b =>
@@ -764,6 +791,17 @@ namespace LingvoGameOs.Db.Migrations
                     b.Navigation("Author");
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("LingvoGameOs.Db.Models.SessionStat", b =>
+                {
+                    b.HasOne("LingvoGameOs.Db.Models.GameSession", "Session")
+                        .WithMany()
+                        .HasForeignKey("SessionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Session");
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>

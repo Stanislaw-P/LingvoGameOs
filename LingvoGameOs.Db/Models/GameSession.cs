@@ -15,7 +15,6 @@ namespace LingvoGameOs.Db.Models
         public DateTimeOffset CreatedAt { get; set; }
         // Сессии, созданные до миграции, хранятся без даты игрового дня.
         public DateOnly? SessionDate { get; set; }
-        public bool Used { get; set; }
 
         public User? User { get; set; }
     }
