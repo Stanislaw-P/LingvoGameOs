@@ -4,10 +4,8 @@ namespace LingvoGameOs.Db
 {
     public interface IGameSessionRepository
     {
-        Task AddAsync(GameSession session);
-        Task<GameSession?> TryGetByIdAsync(int id);
-        Task<GameSession?> TryGetAsync(string userId, int gameId);
-        Task<int?> AddScoreAsync(int gameSessionId, int score);
-        Task MarkUsedAsync(int gameSessionId);
+        Task<Guid> GetOrCreateAsync(GameSession session);
+        Task<GameSession?> TryGetActiveAsync(Guid id, DateOnly sessionDate);
+        Task<int?> AddScoreAsync(Guid gameSessionId, int score);
     }
 }

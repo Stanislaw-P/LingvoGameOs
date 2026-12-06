@@ -1,94 +1,65 @@
 using LingvoGameOs.Db.Models;
 using Microsoft.EntityFrameworkCore;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
 namespace LingvoGameOs.Db
 {
     public class GameSessionRepository : IGameSessionRepository
     {
-        readonly DatabaseContext _context;
+        private readonly DatabaseContext _context;
 
         public GameSessionRepository(DatabaseContext context)
         {
             _context = context;
         }
 
-        public async Task AddAsync(GameSession session)
+        public async Task<Guid> GetOrCreateAsync(GameSession session)
         {
-            await _context.GameSessions.AddAsync(session);
-            await _context.SaveChangesAsync();
+            var sessions = _context.GameSessions
+                .Where(existing => existing.GameId == session.GameId && existing.SessionDate == session.SessionDate);
+            sessions = session.UserId is null
+                ? sessions.Where(existing => existing.UserId == null && existing.GuestId == session.GuestId)
+                : sessions.Where(existing => existing.UserId == session.UserId);
+
+            var existingId = await sessions.Select(existing => (Guid?)existing.Id).SingleOrDefaultAsync();
+            if (existingId.HasValue)
+                return existingId.Value;
+
+            // The unique indexes resolve concurrent launches of the same session.
+            await _context.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "GameSessions" ("Id", "UserId", "GuestId", "GameId", "CreatedAt", "SessionDate", "Used")
+                VALUES ({session.Id}, {session.UserId}, {session.GuestId}, {session.GameId}, {session.CreatedAt}, {session.SessionDate}, FALSE)
+                ON CONFLICT DO NOTHING
+                """);
+
+            return await sessions.Select(existing => existing.Id).SingleAsync();
         }
 
-        public async Task<GameSession?> TryGetAsync(string userId, int gameId)
+        public Task<GameSession?> TryGetActiveAsync(Guid id, DateOnly sessionDate)
         {
-            return await _context.GameSessions.FirstOrDefaultAsync(gs => gs.UserId == userId && gs.GameId == gameId);
+            return _context.GameSessions
+                .AsNoTracking()
+                .Include(session => session.User)
+                .FirstOrDefaultAsync(session => session.Id == id && session.SessionDate == sessionDate);
         }
 
-        public async Task<GameSession?> TryGetByIdAsync(int id)
+        public async Task<int?> AddScoreAsync(Guid gameSessionId, int score)
         {
-            return await _context.GameSessions
-                .Include(gs => gs.User)
-                .FirstOrDefaultAsync(gs => gs.Id == id);
-        }
+            // The existing score endpoint awards points once per session.
+            var totals = await _context.Database.SqlQuery<int>($"""
+                WITH claimed AS (
+                    UPDATE "GameSessions"
+                    SET "Used" = TRUE
+                    WHERE "Id" = {gameSessionId} AND "Used" = FALSE AND "UserId" IS NOT NULL
+                    RETURNING "UserId"
+                )
+                UPDATE "AspNetUsers" AS player
+                SET "TotalPoints" = player."TotalPoints" + {score}
+                FROM claimed
+                WHERE player."Id" = claimed."UserId"
+                RETURNING player."TotalPoints"
+                """).ToListAsync();
 
-        // Полностью атомарное начисление одним statement'ом:
-        // 1) помечает сессию использованной (WHERE Used = false),
-        // 2) прибавляет баллы пользователю сессии.
-        // Возвращает новый итог или null, если сессии нет / уже использована.
-        // Гонок нет: БД сериализует и Used, и инкремент в одной транзакции.
-        public async Task<int?> AddScoreAsync(int gameSessionId, int score)
-        {
-            await using var transaction = await _context.Database.BeginTransactionAsync();
-
-            // Шаг 1 (атомарный захват): UPDATE ... WHERE Used=false возвращает UserId.
-            // Конкурентный запрос увидит Used=true и получит 0 строк.
-            var claimed = await _context.Database
-                .SqlQueryRaw<string>(
-                    @"UPDATE ""GameSessions""
-                      SET ""Used"" = true
-                      WHERE ""Id"" = @sessionId AND ""Used"" = false
-                      RETURNING ""UserId""::text;",
-                    new Npgsql.NpgsqlParameter("sessionId", gameSessionId))
-                .ToListAsync();
-
-            if (claimed.Count == 0)
-            {
-                await transaction.RollbackAsync();
-                return null;
-            }
-
-
-            // Шаг 2: инкремент одним statement'ом — параллельные инкременты не теряются.
-            var rows = await _context.Database
-                .SqlQueryRaw<int>(
-                    @"UPDATE ""AspNetUsers""
-                      SET ""TotalPoints"" = ""TotalPoints"" + @score
-                      WHERE ""Id"" = @userId
-                      RETURNING ""TotalPoints"";",
-                    new Npgsql.NpgsqlParameter("userId", claimed[0]),
-                    new Npgsql.NpgsqlParameter("score", score))
-                .ToListAsync();
-
-            if (rows.Count == 0)
-            {
-                await transaction.RollbackAsync();
-                return null;
-            }
-
-            await transaction.CommitAsync();
-            return rows[0];
-        }
-
-        // Помечает сессию использованной (одноразовость)
-        public async Task MarkUsedAsync(int gameSessionId)
-        {
-            await _context.Database
-                .ExecuteSqlInterpolatedAsync(
-                    $"UPDATE \"GameSessions\" SET \"Used\" = true WHERE \"Id\" = {gameSessionId}");
+            return totals.Count == 0 ? null : totals[0];
         }
     }
 }

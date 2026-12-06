@@ -1,6 +1,7 @@
 using DotNetEnv;
 using LingvoGameOs.Db;
 using LingvoGameOs.Db.Models;
+using LingvoGameOs.Shared.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
@@ -35,6 +36,8 @@ builder
 // Register DatabaseContext with SQLite provider
 builder.Services.AddDbContext<DatabaseContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddScoped<IGameSessionRepository, GameSessionRepository>();
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddScoped<GameSessionService>();
 
 
 builder.Services.AddControllers()

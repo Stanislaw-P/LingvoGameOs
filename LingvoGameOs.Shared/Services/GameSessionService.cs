@@ -1,32 +1,38 @@
-﻿using LingvoGameOs.Db;
+using LingvoGameOs.Db;
 using LingvoGameOs.Db.Models;
-using Microsoft.Extensions.Logging;
 
 namespace LingvoGameOs.Shared.Services
 {
     public class GameSessionService
     {
-        readonly IGameSessionRepository _sessionRepository;
+        private static readonly TimeZoneInfo MoscowTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+        private readonly IGameSessionRepository _sessionRepository;
+        private readonly TimeProvider _clock;
 
-        public GameSessionService(IGameSessionRepository sessionRepository)
+        public GameSessionService(IGameSessionRepository sessionRepository, TimeProvider clock)
         {
             _sessionRepository = sessionRepository;
+            _clock = clock;
         }
 
-        public async Task<GameSession> CreateGameSessionAsync(string userId, int gameId)
+        public Task<Guid> GetOrCreateAsync(int gameId, string? userId, Guid? guestId)
         {
-            var session = new GameSession
+            var now = _clock.GetUtcNow();
+            return _sessionRepository.GetOrCreateAsync(new GameSession
             {
+                Id = Guid.NewGuid(),
                 UserId = userId,
+                GuestId = guestId,
                 GameId = gameId,
-                CreatedAt = DateTimeOffset.UtcNow
-            };
-
-            // Ошибка создания сессии должна прервать запуск игры. Объект с Id=0
-            // нельзя подписывать и выдавать как успешно созданную сессию.
-            await _sessionRepository.AddAsync(session);
-
-            return session;
+                CreatedAt = now,
+                SessionDate = GetMoscowDate(now)
+            });
         }
+
+        public Task<GameSession?> TryGetActiveAsync(Guid id) =>
+            _sessionRepository.TryGetActiveAsync(id, GetMoscowDate(_clock.GetUtcNow()));
+
+        private static DateOnly GetMoscowDate(DateTimeOffset utcTime) =>
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(utcTime, MoscowTimeZone).DateTime);
     }
 }

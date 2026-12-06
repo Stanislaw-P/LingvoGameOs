@@ -1,4 +1,4 @@
 ﻿namespace LingvoGameOsWebApi.Models
 {
-    public record GameSessionResponse(bool valid, int gameId, string userId, string userName, int totalUserPoints);
+    public record GameSessionResponse(string UserId, string Name, int Points);
 }

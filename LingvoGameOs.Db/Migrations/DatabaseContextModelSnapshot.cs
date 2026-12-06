@@ -163,11 +163,9 @@ namespace LingvoGameOs.Db.Migrations
 
             modelBuilder.Entity("LingvoGameOs.Db.Models.GameSession", b =>
                 {
-                    b.Property<int>("Id")
+                    b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+                        .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
@@ -175,16 +173,29 @@ namespace LingvoGameOs.Db.Migrations
                     b.Property<int>("GameId")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("GuestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("SessionDate")
+                        .HasColumnType("date");
+
                     b.Property<bool>("Used")
                         .HasColumnType("boolean");
 
                     b.Property<string>("UserId")
-                        .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("GuestId", "GameId", "SessionDate")
+                        .IsUnique()
+                        .HasFilter("\"UserId\" IS NULL AND \"GuestId\" IS NOT NULL AND \"SessionDate\" IS NOT NULL");
+
                     b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "GameId", "SessionDate")
+                        .IsUnique()
+                        .HasFilter("\"UserId\" IS NOT NULL AND \"SessionDate\" IS NOT NULL");
 
                     b.ToTable("GameSessions");
                 });
@@ -666,8 +677,7 @@ namespace LingvoGameOs.Db.Migrations
                     b.HasOne("LingvoGameOs.Db.Models.User", "User")
                         .WithMany("GameSessions")
                         .HasForeignKey("UserId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("User");
                 });

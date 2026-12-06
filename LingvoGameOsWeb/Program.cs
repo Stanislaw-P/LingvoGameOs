@@ -71,6 +71,7 @@ builder.Services.AddTransient<IGameSessionRepository, GameSessionRepository>();
 builder.Services.Configure<MailSettings>(builder.Configuration.GetSection("MailSettings"));
 builder.Services.AddTransient<EmailService>();
 
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<GameSessionService>();
 
 // S3 or local storage Service for file

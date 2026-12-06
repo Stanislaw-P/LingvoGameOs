@@ -14,6 +14,7 @@ namespace LingvoGameOs.Controllers
 {
     public class GameController : Controller
     {
+        private const string GuestCookieName = "LingvoGameOs.Guest";
         IConfiguration _configuration;
         readonly IGamesRepository _gamesRepository;
         readonly UserManager<User> _userManager;
@@ -86,6 +87,7 @@ namespace LingvoGameOs.Controllers
             return View(gameViewModel);
         }
 
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> StartAsync(int idGame)
         {
             var existingGame = await _gamesRepository.TryGetByIdAsync(idGame);
@@ -150,19 +152,23 @@ namespace LingvoGameOs.Controllers
             {
                 Process.Start(runningProcess);
 
-                if (currentUser != null)
+                Guid? guestId = null;
+                if (currentUser is null)
                 {
-                    // каждая игровая сессия выдаётся заново: старая не переиспользуется
-                    var gameSession = await _sessionService.CreateGameSessionAsync(currentUser.Id, existingGame.Id);
-                    ViewBag.GameSessionId = gameSession.Id;
+                    guestId = Guid.TryParse(Request.Cookies[GuestCookieName], out var cookieId) && cookieId != Guid.Empty
+                        ? cookieId
+                        : Guid.NewGuid();
 
-                    // HMAC-подпись сессии: игра прикладывает её к POST /api/score,
-                    // API сверяет — чужой запрос без подписи отклоняется
-                    var apiSecret = _configuration["GAMES_API_SECRET"]
-                        ?? throw new InvalidOperationException("GAMES_API_SECRET is not configured");
-                    ViewBag.GameSessionToken = LingvoGameOs.Shared.Services.GameSessionHmac
-                        .Compute(gameSession.Id, apiSecret);
+                    Response.Cookies.Append(GuestCookieName, guestId.Value.ToString(), new CookieOptions
+                    {
+                        HttpOnly = true,
+                        Secure = Request.IsHttps,
+                        SameSite = SameSiteMode.Lax,
+                        MaxAge = TimeSpan.FromDays(1)
+                    });
                 }
+
+                ViewBag.GameSessionId = await _sessionService.GetOrCreateAsync(existingGame.Id, currentUser?.Id, guestId);
 
                 string? URL =
                     _configuration["ASPNETCORE_ENVIRONMENT"] == "Development"

@@ -24,6 +24,20 @@ namespace LingvoGameOs.Db
         {
             base.OnModelCreating(modelBuilder);
 
+            var gameSessions = modelBuilder.Entity<GameSession>();
+            gameSessions.HasOne(session => session.User)
+                .WithMany(user => user.GameSessions)
+                .HasForeignKey(session => session.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+            gameSessions.HasIndex(session => session.UserId);
+            gameSessions.HasIndex(session => new { session.UserId, session.GameId, session.SessionDate })
+                .IsUnique()
+                .HasFilter("\"UserId\" IS NOT NULL AND \"SessionDate\" IS NOT NULL");
+            gameSessions.HasIndex(session => new { session.GuestId, session.GameId, session.SessionDate })
+                .IsUnique()
+                .HasFilter("\"UserId\" IS NULL AND \"GuestId\" IS NOT NULL AND \"SessionDate\" IS NOT NULL");
+
+
             // Настройка связей
             modelBuilder.Entity<Game>()
                 .HasOne(g => g.Author)
