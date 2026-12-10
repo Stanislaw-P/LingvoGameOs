@@ -33,14 +33,14 @@
 
                         <div class="lang-dropdown">
                             <div class="lang-col">
-                                <div class="lang-col-title">Основной</div>
+                                <div class="lang-col-title">@SharedLocalizer["lang_main"]</div>
                                 <a class="lang-item" asp-controller="Language" asp-action="Index" asp-route-culture="ru">Русский</a>
                                 <a class="lang-item" asp-controller="Language" asp-action="Index" asp-route-culture="os">Ирон</a>
                                 <a class="lang-item" asp-controller="Language" asp-action="Index" asp-route-culture="en">English</a>
                             </div>
 
                             <div class="lang-col">
-                                <div class="lang-col-title">Дополнительный</div>
+                                <div class="lang-col-title">@SharedLocalizer["lang_additional"]</div>
                                 <a class="lang-item" asp-controller="Language" asp-action="Second" asp-route-culture="ru">Русский</a>
                                 <a class="lang-item" asp-controller="Language" asp-action="Second" asp-route-culture="os">Ирон</a>
                                 <a class="lang-item" asp-controller="Language" asp-action="Second" asp-route-culture="en">English</a>

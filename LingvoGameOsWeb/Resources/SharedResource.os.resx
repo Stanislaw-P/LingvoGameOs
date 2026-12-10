@@ -61,6 +61,12 @@
   <data name="service_info_lang" xml:space="preserve">
     <value>ИР</value>
   </data>
+  <data name="lang_main" xml:space="preserve">
+    <value>Сӕйраг</value>
+  </data>
+  <data name="lang_additional" xml:space="preserve">
+    <value>Уӕлӕмхасӕн</value>
+  </data>
   <data name="games_count" xml:space="preserve">
     <value>хъазты</value>
   </data>
