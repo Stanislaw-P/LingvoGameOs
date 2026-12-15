@@ -100,10 +100,13 @@ namespace LingvoGameOs.Controllers
             if (existingGame.GameFolderName == null)
                 existingGame.GameFolderName = "temp";
 
-            string gameFolder =
-                _configuration["ASPNETCORE_ENVIRONMENT"] == "Development"
-                    ? Constants.YandexCloudGameFolderPath
-                    : Constants.TimeWebCloudGameFolderPath;
+            string gameFolder = Constants.YandexCloudGameFolderPath;
+
+            if (_configuration["ASPNETCORE_ENVIRONMENT"] == "Production")
+                gameFolder = Constants.TimeWebCloudGameFolderPath;
+
+            if (_configuration["ASPNETCORE_ENVIRONMENT"] == "Nosu")
+                gameFolder = Constants.NosuCloudGameFolderPath;
 
             string runningScript = Path.Combine(gameFolder, existingGame.GameFolderName, "run.sh");
             var currentUser = await _userManager.GetUserAsync(User);
@@ -293,7 +296,7 @@ namespace LingvoGameOs.Controllers
                             Folders.PendingGames);
 
                         List<string> imagesUrls = await _fileStorage.UploadGameFilesAsync(
-                            gameViewModel.UploadedImages, 
+                            gameViewModel.UploadedImages,
                             pendingGame.Id,
                             Folders.PendingGames);
 
