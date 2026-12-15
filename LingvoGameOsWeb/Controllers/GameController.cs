@@ -105,7 +105,7 @@ namespace LingvoGameOs.Controllers
             if (_configuration["ASPNETCORE_ENVIRONMENT"] == "Production")
                 gameFolder = Constants.TimeWebCloudGameFolderPath;
 
-            if (_configuration["ASPNETCORE_ENVIRONMENT"] == "Nosu")
+            if (_configuration["ASPNETCORE_ENVIRONMENT"] == "Test")
                 gameFolder = Constants.NosuCloudGameFolderPath;
 
             string runningScript = Path.Combine(gameFolder, existingGame.GameFolderName, "run.sh");
