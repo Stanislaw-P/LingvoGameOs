@@ -180,7 +180,7 @@ namespace LingvoGameOs.Controllers
 
                 ViewBag.GameUrl = $"{URL}:{existingGame.Port}";
 
-
+                _logger.LogInformation($"SessionId={ViewBag.GameSessionId}");
 
                 _logger.LogInformation(
                     "Запуск игры {@GameStartData}",
