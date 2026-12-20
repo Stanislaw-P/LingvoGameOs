@@ -109,6 +109,7 @@ namespace LingvoGameOs.Controllers
                 gameFolder = Constants.NosuCloudGameFolderPath;
 
             string runningScript = Path.Combine(gameFolder, existingGame.GameFolderName, "run.sh");
+            _logger.LogInformation("Сформирован путь к скрипту запуска игры: {GameRunningScript}", runningScript);
             var currentUser = await _userManager.GetUserAsync(User);
             // Добавление игры в историю пользователя
             if (currentUser != null)
@@ -178,7 +179,13 @@ namespace LingvoGameOs.Controllers
                         ? _configuration["DEVELOPMENT_URL"]
                         : _configuration["PRODUCTION_URL"];
 
-                ViewBag.GameUrl = $"{URL}:{existingGame.Port}";
+                if (string.IsNullOrWhiteSpace(URL))
+                    URL = $"{Request.Scheme}://{Request.Host.Host}";
+
+                URL = URL.TrimEnd('/');
+                string gameUrl = $"{URL}:{existingGame.Port}";
+                ViewBag.GameUrl = gameUrl;
+                _logger.LogInformation("Сформирован URL игры: {GameUrl}", gameUrl);
 
                 _logger.LogInformation($"SessionId={ViewBag.GameSessionId}");
 
